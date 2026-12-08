@@ -3,66 +3,169 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>DIY WHOOP</title>
+  <title>WHOOP DIY — Все датчики + RAW</title>
   <style>
-    body { font-family: -apple-system, sans-serif; background: #0f1115; color: #fff; text-align: center; padding: 16px; transition: background 0.3s; }
-    body.alert { background: #5a1218; }
-    .card { background: #1a1d24; border-radius: 16px; padding: 16px; margin: 10px auto; max-width: 360px; }
-    .val { font-size: 44px; font-weight: 700; color: #00e676; }
-    .label { color: #8b949e; font-size: 12px; text-transform: uppercase; }
-    button { background: #2979ff; color: #fff; border: none; padding: 14px 28px; border-radius: 12px; font-size: 16px; font-weight: 600; margin-bottom: 8px; }
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { margin: 0; background: #0d0f14; color: #f0f3f8; padding: 16px; }
+    h1 { font-size: 20px; margin: 0 0 12px; display: flex; justify-content: space-between; align-items: center; }
+    button {
+      background: #00e676; color: #09110d; border: none; padding: 10px 16px;
+      border-radius: 10px; font-weight: 700; font-size: 14px; cursor: pointer;
+    }
+    button:disabled { background: #2c3340; color: #7a8599; }
+    .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 14px; }
+    .card {
+      background: #161a23; border: 1px solid #242b38; border-radius: 14px; padding: 14px;
+    }
+    .card.wide { grid-column: span 2; }
+    .label { font-size: 12px; color: #8c98ad; text-transform: uppercase; letter-spacing: 0.5px; }
+    .val { font-size: 30px; font-weight: 800; margin-top: 4px; }
+    .unit { font-size: 14px; font-weight: 500; color: #8c98ad; }
+    .sub { font-size: 12px; color: #6c788e; margin-top: 4px; }
+    .hr { color: #ff5252; }
+    .spo2 { color: #40c4ff; }
+    .hrv { color: #00e676; }
+    .stress { color: #ffab40; }
+    .act { color: #b388ff; }
+
+    /* Терминал RAW данных */
+    .term-wrap {
+      background: #080a0e; border: 1px solid #1f2633; border-radius: 12px; padding: 10px;
+    }
+    .term-head {
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 12px; color: #6c788e; margin-bottom: 6px; font-family: monospace;
+    }
+    #terminal {
+      height: 190px; overflow-y: auto; font-family: "SF Mono", Menlo, monospace;
+      font-size: 11px; line-height: 1.45; color: #00ff9d; white-space: pre-wrap;
+    }
+    .mini-btn {
+      background: #1d2432; color: #cbd5e1; padding: 4px 8px; font-size: 11px; border-radius: 6px;
+    }
   </style>
 </head>
 <body>
-  <h2>DIY WHOOP</h2>
-  <button id="btn">Подключить браслет</button>
 
-  <div class="card">
-    <div class="label">Пульс (MAX30102)</div>
-    <div class="val" id="bpm">--</div>
-    <div id="hrHint" style="margin-top:4px; font-size:13px; color:#8b949e;">Приложите палец к датчику</div>
+  <h1>
+    <span>WHOOP DIY</span>
+    <button id="connectBtn" onclick="connectBLE()">Подключить</button>
+  </h1>
+
+  <div class="grid">
+    <div class="card">
+      <div class="label">Пульс (HR)</div>
+      <div class="val hr"><span id="hr">--</span> <span class="unit">уд/мин</span></div>
+      <div class="sub" id="fingerStatus">Ожидание датчика...</div>
+    </div>
+
+    <div class="card">
+      <div class="label">Кислород (SpO2)</div>
+      <div class="val spo2"><span id="spo2">--</span> <span class="unit">%</span></div>
+      <div class="sub">RED / IR баланс</div>
+    </div>
+
+    <div class="card">
+      <div class="label">Вариабельность (HRV)</div>
+      <div class="val hrv"><span id="hrv">--</span> <span class="unit">мс</span></div>
+      <div class="sub">RMSSD восстановление</div>
+    </div>
+
+    <div class="card">
+      <div class="label">Стресс (Stress)</div>
+      <div class="val stress"><span id="stress">--</span> <span class="unit">%</span></div>
+      <div class="sub" id="stressText">Расчёт по IBI</div>
+    </div>
+
+    <div class="card wide">
+      <div class="label">Движение / Активность (LSM6DS3)</div>
+      <div class="val act"><span id="act">--</span> <span class="unit">%</span></div>
+      <div class="sub" id="accelXYZ">Accel X: 0.00 | Y: 0.00 | Z: 0.00 g</div>
+    </div>
   </div>
 
-  <div class="card">
-    <div class="label">Температура (TMP117)</div>
-    <div class="val" id="temp" style="color:#ff9100;">-- °C</div>
-    <div id="tempWarn" style="margin-top:4px; font-size:13px; color:#8b949e;">Норма</div>
-  </div>
-
-  <div class="card">
-    <div class="label">Активность (LSM6DS3)</div>
-    <div class="val" id="act" style="color:#40c4ff;">--%</div>
-    <div id="state" style="margin-top:4px; font-size:15px; color:#ffd740;">Ожидание...</div>
+  <div class="term-wrap">
+    <div class="term-head">
+      <span>RAW SENSOR STREAM (MAX30102 + LSM6DS3)</span>
+      <button class="mini-btn" onclick="document.getElementById('terminal').textContent=''">Очистить</button>
+    </div>
+    <div id="terminal">[READY] Нажмите «Подключить» для чтения сырых пакетов BLE...</div>
   </div>
 
   <script>
-    const states = ['😴 Покой / Сон', '🚶 Движение', '⚡ Резкая активность'];
-    document.getElementById('btn').onclick = async () => {
-      const device = await navigator.bluetooth.requestDevice({ filters: [{ services: ['heart_rate'] }] });
-      const server = await device.gatt.connect();
-      const service = await server.getPrimaryService('heart_rate');
-      const char = await service.getCharacteristic('heart_rate_measurement');
-      await char.startNotifications();
+    const term = document.getElementById('terminal');
+    let autoScroll = true;
 
-      char.addEventListener('characteristicvaluechanged', (e) => {
-        const bpm  = e.target.value.getUint8(1);
-        const act  = e.target.value.getUint8(2);
-        const st   = e.target.value.getUint8(3);
-        const rawT = e.target.value.getInt16(4, true);
-        const temp = (rawT / 100).toFixed(2);
+    function logRaw(text) {
+      const now = new Date().toLocaleTimeString('ru-RU', { hour12: false });
+      term.textContent += `\n[${now}] ${text}`;
+      if (term.textContent.length > 6000) {
+        term.textContent = term.textContent.slice(-4500);
+      }
+      if (autoScroll) term.scrollTop = term.scrollHeight;
+    }
 
-        document.getElementById('bpm').innerText = bpm > 0 ? bpm : '--';
-        document.getElementById('hrHint').innerText = bpm > 0 ? 'Пульс зафиксирован' : 'Приложите палец к датчику';
-        document.getElementById('temp').innerText = rawT !== 0 ? temp + ' °C' : '-- °C';
-        document.getElementById('act').innerText = act + '%';
-        document.getElementById('state').innerText = states[st] || '';
+    async function connectBLE() {
+      const btn = document.getElementById('connectBtn');
+      try {
+        btn.disabled = true;
+        btn.textContent = 'Поиск...';
+        const device = await navigator.bluetooth.requestDevice({
+          filters: [{ name: 'WHOOP-DIY' }],
+          optionalServices: ['0000180d-0000-1000-8000-00805f9b34fb']
+        });
 
-        const highTemp = parseFloat(temp) > 37.2;
-        const panicTrigger = (bpm > 115 && st === 0); // Высокий пульс в покое
-        document.getElementById('tempWarn').innerText = highTemp ? '⚠️ Высокая температура!' : 'Норма';
-        document.body.classList.toggle('alert', highTemp || panicTrigger || st === 2);
-      });
-    };
+        const server = await device.gatt.connect();
+        const service = await server.getPrimaryService('0000180d-0000-1000-8000-00805f9b34fb');
+        const char = await service.getCharacteristic('00002a37-0000-1000-8000-00805f9b34fb');
+
+        await char.startNotifications();
+        btn.textContent = 'Подключено';
+        logRaw('BLE Connected -> WHOOP-DIY');
+
+        char.addEventListener('characteristicvaluechanged', (e) => {
+          const raw = new TextDecoder().decode(e.target.value);
+          // HR|SPO2|HRV|STRESS|ACT|IR|RED|AX,AY,AZ
+          const p = raw.split('|');
+          if (p.length < 8) return;
+
+          const [hr, spo2, hrv, stress, act, ir, red, xyz] = p;
+          const irNum = parseInt(ir, 10);
+
+          if (irNum > 50000) {
+            document.getElementById('fingerStatus').textContent = 'Контакт с кожей ОК';
+            document.getElementById('hr').textContent = hr > 0 ? hr : '...';
+            document.getElementById('spo2').textContent = spo2 > 0 ? spo2 : '--';
+            document.getElementById('hrv').textContent = hrv > 0 ? hrv : '...';
+            document.getElementById('stress').textContent = stress > 0 ? stress : '...';
+            document.getElementById('stressText').textContent =
+              stress > 70 ? 'Высокая нагрузка' : stress > 35 ? 'Умеренный тонус' : 'Спокойствие / отдых';
+          } else {
+            document.getElementById('fingerStatus').textContent = 'Приложите палец к датчику';
+            document.getElementById('hr').textContent = '--';
+            document.getElementById('spo2').textContent = '--';
+            document.getElementById('hrv').textContent = '--';
+            document.getElementById('stress').textContent = '--';
+          }
+
+          document.getElementById('act').textContent = act;
+          const [ax, ay, az] = xyz.split(',');
+          document.getElementById('accelXYZ').textContent = `Accel X: ${ax} | Y: ${ay} | Z: ${az} g`;
+
+          logRaw(`IR=${ir} RED=${red} | HR=${hr} SpO2=${spo2}% HRV=${hrv}ms Stress=${stress}% | XYZ=(${xyz})`);
+        });
+
+        device.addEventListener('gattserverdisconnected', () => {
+          btn.disabled = false;
+          btn.textContent = 'Подключить';
+          logRaw('BLE Disconnected');
+        });
+      } catch (err) {
+        btn.disabled = false;
+        btn.textContent = 'Подключить';
+        logRaw('ERR: ' + err.message);
+      }
+    }
   </script>
 </body>
 </html>
