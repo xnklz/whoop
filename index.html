@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DIY WHOOP</title>
+  <style>
+    body { font-family: -apple-system, sans-serif; background: #0f1115; color: #fff; text-align: center; padding: 24px; transition: background 0.3s; }
+    body.alert { background: #5a1218; }
+    .card { background: #1a1d24; border-radius: 16px; padding: 20px; margin: 16px auto; max-width: 360px; }
+    .val { font-size: 56px; font-weight: 700; color: #00e676; }
+    .label { color: #8b949e; font-size: 14px; text-transform: uppercase; }
+    button { background: #2979ff; color: #fff; border: none; padding: 14px 28px; border-radius: 12px; font-size: 16px; font-weight: 600; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <h2>DIY WHOOP Monitor</h2>
+  <button id="btn">Подключить браслет</button>
+
+  <div class="card">
+    <div class="label">Пульс (BPM)</div>
+    <div class="val" id="bpm">--</div>
+    <div id="status" style="margin-top:8px; color:#8b949e;">Ожидание подключения...</div>
+  </div>
+
+  <script>
+    document.getElementById('btn').onclick = async () => {
+      try {
+        const device = await navigator.bluetooth.requestDevice({
+          filters: [{ services: ['heart_rate'] }]
+        });
+        const server = await device.gatt.connect();
+        const service = await server.getPrimaryService('heart_rate');
+        const char = await service.getCharacteristic('heart_rate_measurement');
+
+        await char.startNotifications();
+        document.getElementById('status').innerText = 'Подключено: ' + device.name;
+
+        char.addEventListener('characteristicvaluechanged', (e) => {
+          const bpm = e.target.value.getUint8(1);
+          document.getElementById('bpm').innerText = bpm;
+          // Пример алерта при скачке выше 82 BPM для теста
+          document.body.classList.toggle('alert', bpm > 82);
+        });
+      } catch (err) {
+        alert('Ошибка: ' + err);
+      }
+    };
+  </script>
+</body>
+</html>
+
