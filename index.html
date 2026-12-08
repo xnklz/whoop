@@ -5,12 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>DIY WHOOP</title>
   <style>
-    body { font-family: -apple-system, sans-serif; background: #0f1115; color: #fff; text-align: center; padding: 20px; transition: background 0.3s; }
+    body { font-family: -apple-system, sans-serif; background: #0f1115; color: #fff; text-align: center; padding: 16px; transition: background 0.3s; }
     body.alert { background: #5a1218; }
-    .card { background: #1a1d24; border-radius: 16px; padding: 18px; margin: 12px auto; max-width: 360px; }
-    .val { font-size: 46px; font-weight: 700; color: #00e676; }
-    .label { color: #8b949e; font-size: 13px; text-transform: uppercase; }
-    button { background: #2979ff; color: #fff; border: none; padding: 14px 28px; border-radius: 12px; font-size: 16px; font-weight: 600; }
+    .card { background: #1a1d24; border-radius: 16px; padding: 16px; margin: 10px auto; max-width: 360px; }
+    .val { font-size: 44px; font-weight: 700; color: #00e676; }
+    .label { color: #8b949e; font-size: 12px; text-transform: uppercase; }
+    button { background: #2979ff; color: #fff; border: none; padding: 14px 28px; border-radius: 12px; font-size: 16px; font-weight: 600; margin-bottom: 8px; }
   </style>
 </head>
 <body>
@@ -18,15 +18,21 @@
   <button id="btn">Подключить браслет</button>
 
   <div class="card">
+    <div class="label">Пульс (MAX30102)</div>
+    <div class="val" id="bpm">--</div>
+    <div id="hrHint" style="margin-top:4px; font-size:13px; color:#8b949e;">Приложите палец к датчику</div>
+  </div>
+
+  <div class="card">
     <div class="label">Температура (TMP117)</div>
     <div class="val" id="temp" style="color:#ff9100;">-- °C</div>
-    <div id="tempWarn" style="margin-top:6px; font-size:14px; color:#8b949e;">Норма</div>
+    <div id="tempWarn" style="margin-top:4px; font-size:13px; color:#8b949e;">Норма</div>
   </div>
 
   <div class="card">
     <div class="label">Активность (LSM6DS3)</div>
     <div class="val" id="act" style="color:#40c4ff;">--%</div>
-    <div id="state" style="margin-top:6px; font-size:16px; color:#ffd740;">Ожидание...</div>
+    <div id="state" style="margin-top:4px; font-size:15px; color:#ffd740;">Ожидание...</div>
   </div>
 
   <script>
@@ -39,18 +45,22 @@
       await char.startNotifications();
 
       char.addEventListener('characteristicvaluechanged', (e) => {
+        const bpm  = e.target.value.getUint8(1);
         const act  = e.target.value.getUint8(2);
         const st   = e.target.value.getUint8(3);
         const rawT = e.target.value.getInt16(4, true);
         const temp = (rawT / 100).toFixed(2);
 
-        document.getElementById('temp').innerText = temp + ' °C';
+        document.getElementById('bpm').innerText = bpm > 0 ? bpm : '--';
+        document.getElementById('hrHint').innerText = bpm > 0 ? 'Пульс зафиксирован' : 'Приложите палец к датчику';
+        document.getElementById('temp').innerText = rawT !== 0 ? temp + ' °C' : '-- °C';
         document.getElementById('act').innerText = act + '%';
         document.getElementById('state').innerText = states[st] || '';
 
         const highTemp = parseFloat(temp) > 37.2;
+        const panicTrigger = (bpm > 115 && st === 0); // Высокий пульс в покое
         document.getElementById('tempWarn').innerText = highTemp ? '⚠️ Высокая температура!' : 'Норма';
-        document.body.classList.toggle('alert', highTemp || st === 2);
+        document.body.classList.toggle('alert', highTemp || panicTrigger || st === 2);
       });
     };
   </script>
